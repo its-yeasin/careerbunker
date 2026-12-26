@@ -231,6 +231,48 @@ class MetaAndProfileTests(APITestCase):
         bad = self.client.put("/api/preferences", json={"remote_preference": "teleport"})
         self.assertEqual(bad.status_code, 400)
 
+    def test_cli_import_resume(self):
+        import io, json, tempfile
+        from contextlib import redirect_stdout
+        from pathlib import Path
+        from app import cli
+
+        synthetic = (
+            "Jordan Lee\n"
+            "Full-Stack Engineer\n"
+            "jordan.lee@example.com | +1 555 234 5678 | Remote\n\n"
+            "SELECTED PROJECTS\n"
+            "PulseBoard | Full-Stack\n"
+            "pulseboard.example.com\n"
+            "Tech: React, TypeScript, PostgreSQL\n"
+            "• Built dashboards for SaaS metrics.\n\n"
+            "EDUCATION\n"
+            "BBA in Finance\n"
+            "Currently Pursuing\n"
+            "Midwest College\n"
+        )
+        with tempfile.NamedTemporaryFile("w", suffix=".txt", delete=False) as tf:
+            tf.write(synthetic)
+            tf_path = Path(tf.name)
+        try:
+            buf = io.StringIO()
+            with redirect_stdout(buf):
+                rc = cli.main(["import-resume", "--email", self.user["email"], "--file", str(tf_path), "--mode", "replace"])
+            self.assertEqual(rc, 0)
+            summary = json.loads(buf.getvalue())
+            self.assertEqual(summary["counts"]["projects"], 1)
+            self.assertEqual(summary["counts"]["educations"], 1)
+            self.assertIsNotNone(summary["resume_id"])
+
+            prof = self.client.get("/api/profile").json()
+            self.assertEqual(prof["profile"]["source"], "resume_import")
+            self.assertEqual(prof["projects"][0]["role"], "Full-Stack")
+            self.assertFalse(prof["projects"][0]["verified"])
+            self.assertEqual(prof["educations"][0]["description"], "Currently Pursuing")
+            self.assertFalse(prof["educations"][0]["verified"])
+        finally:
+            tf_path.unlink(missing_ok=True)
+
 
 if __name__ == "__main__":
     unittest.main()

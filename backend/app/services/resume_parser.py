@@ -959,15 +959,33 @@ _HEADER_TO_SECTION: Dict[str, str] = {
 }
 
 _EMAIL_RE = re.compile(r"\b[A-Za-z0-9._%+\-]+@[A-Za-z0-9.\-]+\.[A-Za-z]{2,}\b")
-_PHONE_RE = re.compile(r"(?:\+?\d{1,3}[\s.\-]?)?(?:\(\d{2,4}\)|\d{2,4})[\s.\-]\d{3,4}[\s.\-]\d{3,4}(?:\s*(?:x|ext\.?)\s*\d+)?")
+_PHONE_RE = re.compile(
+    r"(?<!\d)(?:\+\d{1,3}[\s.\-]?)?(?:\(\d{2,5}\)|\d{2,5})(?:[\s.\-]\d{2,6}){1,3}(?:\s*(?:x|ext\.?)\s*\d+)?(?!\d)"
+)
 _LINKEDIN_RE = re.compile(r"(?:https?://)?(?:www\.)?linkedin\.com/in/[A-Za-z0-9_\-%/]+", re.I)
 _GITHUB_RE = re.compile(r"(?:https?://)?(?:www\.)?github\.com/[A-Za-z0-9_\-]+", re.I)
 _URL_RE = re.compile(r"(?:https?://[^\s|,;)>]+|(?:www\.)[A-Za-z0-9\-]+\.[A-Za-z]{2,}[^\s|,;)>]*)")
+_BARE_DOMAIN_RE = re.compile(
+    r"(?<![@\w./\-])(?:[A-Za-z0-9](?:[A-Za-z0-9\-]{0,61}[A-Za-z0-9])?\.)+"
+    r"(?:com|dev|io|net|org|app|co|me|ai|tech|xyz|info|uk|de|ca|au|bd|in|eu|software|cloud|site|online|pro|design|studio|blog)"
+    r"(?:/[^\s|,;)>]*)?(?![\w@])",
+    re.I,
+)
 _BULLET_RE = re.compile(r"^\s*(?:[•·▪◦▸‣*\-–—+]|\d+[.)])\s+(.*)$")
+_STANDALONE_BULLET_RE = re.compile(r"^[•·▪◦▸‣*\-–—]$")
+_STANDALONE_SEP_RE = re.compile(r"^[|·•]+$")
+_PAGE_FOOTER_RE = re.compile(r"^page\s+\d+(?:\s*(?:of|/)\s*\d+)?$", re.I)
 _DEGREE_RE = re.compile(
-    r"\b(?:b\.?\s?s\.?|b\.?\s?sc\.?|b\.?\s?a\.?|b\.?\s?eng\.?|b\.?\s?tech\.?|"
-    r"m\.?\s?s\.?|m\.?\s?sc\.?|m\.?\s?a\.?|m\.?\s?eng\.?|m\.?\s?tech\.?|m\.?\s?b\.?\s?a\.?|"
-    r"ph\.?\s?d\.?|doctorate|bachelor(?:'s)?|master(?:'s)?|associate(?:'s)?|diploma|ged)\b",
+    r"\b(?:b\.?\s?s\.?|b\.?\s?sc\.?|b\.?\s?a\.?|b\.?\s?b\.?\s?a\.?|b\.?\s?com\.?|b\.?\s?c\.?\s?a\.?|"
+    r"b\.?\s?eng\.?|b\.?\s?tech\.?|m\.?\s?s\.?|m\.?\s?sc\.?|m\.?\s?a\.?|m\.?\s?eng\.?|m\.?\s?tech\.?|"
+    r"m\.?\s?b\.?\s?a\.?|m\.?\s?c\.?\s?a\.?|m\.?\s?com\.?|ll\.?\s?[bm]\.?|j\.?\s?d\.?|m\.?\s?d\.?|"
+    r"h\.?\s?s\.?\s?c\.?|s\.?\s?s\.?\s?c\.?|ph\.?\s?d\.?|doctorate|bachelor(?:'s)?|master(?:'s)?|"
+    r"associate(?:'s)?|diploma|ged)\b",
+    re.I,
+)
+_EDU_STATUS_RE = re.compile(
+    r"^(?:currently\s+pursuing|pursuing|in\s+progress|ongoing|"
+    r"expected(?:\s+(?:graduation\s+)?(?:[a-z]+\.?\s+)?\d{4})?|present|graduating(?:\s+\d{4})?)$",
     re.I,
 )
 _INSTITUTION_RE = re.compile(r"\b(?:university|college|institute|school|academy|polytechnic|bootcamp)\b", re.I)
@@ -975,16 +993,83 @@ _GPA_RE = re.compile(r"\b(?:c?gpa|grade|score)\s*[:\-]?\s*([0-4]\.\d{1,2}(?:\s*/
 _GROUP_CAT_HINTS = {
     "language": "language", "programming": "language",
     "framework": "framework", "librar": "framework",
-    "database": "database", "data store": "database", "messaging": "database",
-    "cloud": "cloud", "devops": "cloud", "infrastructure": "cloud",
-    "tool": "tool", "platform": "tool",
+    "backend": "framework", "frontend": "framework", "mobile": "framework",
+    "api": "technical",
+    "database": "database", "data store": "database", "messaging": "database", "storage": "database",
+    "cloud": "cloud", "devops": "cloud", "infrastructure": "cloud", "system": "cloud",
+    "tool": "tool", "platform": "tool", "ai": "tool",
     "soft": "soft", "interpersonal": "soft", "leadership": "soft",
     "domain": "domain", "methodolog": "domain", "method": "domain",
 }
 
 
-def _match_section_header(line: str) -> Optional[str]:
-    clean = re.sub(r"^[#*\-=_\s•·|]+|[#*\-=_\s:•·|]+$", "", line.strip())
+def _preprocess_lines(lines: List[str]) -> List[str]:
+    """Strip PDF running footers/separators and re-attach standalone bullet glyphs."""
+    raw = [ln.strip() for ln in lines]
+    first_name = ""
+    for s in raw:
+        if s:
+            if _looks_like_name(s):
+                first_name = s
+            break
+
+    counts: Dict[str, int] = {}
+    for s in raw:
+        if s:
+            counts[s] = counts.get(s, 0) + 1
+
+    drop_indices = set()
+    name_footer_re = re.compile(rf"^{re.escape(first_name)}\s*[-–—|]\s*.+$", re.I) if first_name else None
+    for idx, s in enumerate(raw):
+        if not s:
+            continue
+        if _PAGE_FOOTER_RE.match(s):
+            drop_indices.add(idx)
+            # Also drop an immediately preceding running footer line if repeated or "<Name> - <Title>".
+            prev = idx - 1
+            while prev >= 0 and not raw[prev]:
+                prev -= 1
+            if prev >= 0:
+                ps = raw[prev]
+                if counts.get(ps, 0) >= 2 or (name_footer_re and name_footer_re.match(ps)):
+                    drop_indices.add(prev)
+
+    cleaned: List[str] = []
+    i = 0
+    while i < len(raw):
+        if i in drop_indices:
+            i += 1
+            continue
+        s = raw[i]
+        if not s:
+            if cleaned and cleaned[-1] != "":
+                cleaned.append("")
+            i += 1
+            continue
+        if _STANDALONE_BULLET_RE.match(s):
+            j = i + 1
+            while j < len(raw) and (j in drop_indices or not raw[j]):
+                j += 1
+            if j < len(raw) and not _STANDALONE_SEP_RE.match(raw[j]) and not _match_section_header(raw[j]):
+                cleaned.append(f"• {raw[j]}")
+                i = j + 1
+                continue
+            i += 1
+            continue
+        if _STANDALONE_SEP_RE.match(s):
+            i += 1
+            continue
+        cleaned.append(s)
+        i += 1
+    return cleaned
+
+
+def _match_section_header(line: str, current_section: Optional[str] = None) -> Optional[str]:
+    stripped = line.strip()
+    if current_section == "skills" and stripped.endswith(":"):
+        # Inside TECHNICAL SKILLS, sub-labels like "Languages:" are categories, not a new section.
+        return None
+    clean = re.sub(r"^[#*\-=_\s•·|]+|[#*\-=_\s:•·|]+$", "", stripped)
     if not clean or len(clean) > 48:
         return None
     low = re.sub(r"\s+", " ", clean.lower())
@@ -998,6 +1083,23 @@ def _norm_url(url: str) -> str:
     if not re.match(r"^https?://", u, re.I):
         return "https://" + u
     return u
+
+
+_NON_URL_TECH_NAMES = {
+    "asp.net", "vb.net", "ado.net", "ml.net", "json.net", "blazor.net", "fsharp.net",
+    "socket.io", "deno.dev", "next.dev", "bun.sh",
+}
+
+
+def _looks_like_bare_url(line: str) -> bool:
+    s = line.strip()
+    if not s or " " in s or "@" in s:
+        return False
+    if s.lower() in _NON_URL_TECH_NAMES:
+        return False
+    if re.match(r"^https?://\S+$", s, re.I) or re.match(r"^www\.\S+$", s, re.I):
+        return True
+    return bool(_BARE_DOMAIN_RE.fullmatch(s))
 
 
 def _looks_like_name(line: str) -> bool:
@@ -1016,11 +1118,13 @@ def _looks_like_name(line: str) -> bool:
 
 def _looks_like_location(part: str) -> bool:
     s = part.strip()
-    if not s or len(s) > 60 or "@" in s or "http" in s.lower():
+    if not s or len(s) > 75 or "@" in s or "http" in s.lower():
         return False
-    if re.search(r"\bremote\b", s, re.I) and len(s.split()) <= 4:
+    # Strip trailing parenthetical such as "(Open to Remote)" or "(Hybrid)" before testing city/country.
+    core = re.sub(r"\s*\([^)]{1,32}\)\s*$", "", s).strip()
+    if re.search(r"\bremote\b", s, re.I) and len(s.split()) <= 6:
         return True
-    if re.fullmatch(r"[A-Za-z][A-Za-z .'\-]+,\s*[A-Za-z]{2,}(?:\s+[A-Za-z]+)?", s):
+    if core and re.fullmatch(r"[A-Za-z][A-Za-z .'\-]+,\s*[A-Za-z]{2,}(?:\s+[A-Za-z]+)?", core):
         return True
     return False
 
@@ -1057,7 +1161,7 @@ def _split_sections(lines: List[str]) -> Tuple[List[str], Dict[str, List[str]]]:
             if current is not None:
                 sections[current].append("")
             continue
-        sec = _match_section_header(line)
+        sec = _match_section_header(line, current_section=current)
         if sec:
             current = sec
             sections.setdefault(sec, [])
@@ -1069,42 +1173,69 @@ def _split_sections(lines: List[str]) -> Tuple[List[str], Dict[str, List[str]]]:
     return header_lines, sections
 
 
+def _find_phone(text: str) -> str:
+    for m in _PHONE_RE.finditer(text):
+        cand = m.group(0).strip()
+        digits = re.sub(r"\D", "", cand)
+        if not (7 <= len(digits) <= 15):
+            continue
+        if re.fullmatch(r"(?:19|20)\d{2}[\s.\-–—]+(?:19|20)\d{2}", cand):
+            continue
+        return cand
+    return ""
+
+
 def _parse_header(lines: List[str], parsed: Dict[str, Any]) -> None:
-    joined = "\n".join(lines[:10])
+    scan_lines = [ln for ln in lines[:25] if ln.strip() and not _STANDALONE_SEP_RE.match(ln.strip())]
+    joined = "\n".join(scan_lines)
     em = _EMAIL_RE.search(joined)
     if em:
         parsed["email"] = em.group(0).lower()
-    pm = _PHONE_RE.search(joined)
-    if pm:
-        parsed["phone"] = pm.group(0).strip()
+    phone = _find_phone(joined)
+    if phone:
+        parsed["phone"] = phone
     li = _LINKEDIN_RE.search(joined)
     if li:
         parsed["linkedin_url"] = _norm_url(li.group(0))
     gh = _GITHUB_RE.search(joined)
     if gh:
         parsed["github_url"] = _norm_url(gh.group(0))
-    for um in _URL_RE.finditer(joined):
-        u = _norm_url(um.group(0))
-        low = u.lower()
-        if "linkedin.com" in low or "github.com" in low:
-            continue
-        if not parsed["website"]:
-            parsed["website"] = u
-        elif not parsed["portfolio_url"]:
-            parsed["portfolio_url"] = u
 
-    for line in lines[:6]:
+    email_domains = {m.group(0).split("@", 1)[1].lower() for m in _EMAIL_RE.finditer(joined)}
+    seen_urls = set()
+    for regex in (_URL_RE, _BARE_DOMAIN_RE):
+        for um in regex.finditer(joined):
+            raw_u = um.group(0).strip().rstrip(".,;)")
+            if "@" in raw_u:
+                continue
+            low_raw = raw_u.lower()
+            if "linkedin.com" in low_raw or "github.com" in low_raw:
+                continue
+            if low_raw in email_domains or low_raw in _NON_URL_TECH_NAMES:
+                continue
+            if regex is _BARE_DOMAIN_RE and "/" not in raw_u and raw_u.isupper():
+                continue
+            u = _norm_url(raw_u)
+            if u.lower() in seen_urls:
+                continue
+            seen_urls.add(u.lower())
+            if not parsed["website"]:
+                parsed["website"] = u
+            elif not parsed["portfolio_url"]:
+                parsed["portfolio_url"] = u
+
+    for line in scan_lines:
         if not parsed["full_name"] and _looks_like_name(line):
             parsed["full_name"] = re.sub(r"\s+", " ", line).strip()
             continue
-        # Check pipe/bullet separated contact line for location
         parts = [p.strip() for p in re.split(r"[|•·]", line) if p.strip()]
         has_contact = bool(
             _EMAIL_RE.search(line)
-            or _PHONE_RE.search(line)
+            or _find_phone(line)
             or _LINKEDIN_RE.search(line)
             or _GITHUB_RE.search(line)
             or _URL_RE.search(line)
+            or _looks_like_bare_url(line)
         )
         if has_contact:
             for p in parts:
@@ -1162,7 +1293,6 @@ def _parse_experiences(lines: List[str]) -> List[Dict[str, Any]]:
     non_empty = [ln.strip() for ln in lines if ln.strip()]
     if not non_empty:
         return []
-    # Build entries anchored by date range lines or role-header lines
     entries: List[Dict[str, Any]] = []
     cur: Optional[Dict[str, Any]] = None
     prev_header_candidate: Optional[str] = None
@@ -1170,7 +1300,6 @@ def _parse_experiences(lines: List[str]) -> List[Dict[str, Any]]:
     def _flush() -> None:
         nonlocal cur
         if cur:
-            # Join text to detect technologies
             all_txt = " ".join([cur["title"], cur["company"], cur["description"], *cur["highlights"]])
             cur["technologies"] = keywords.extract_keywords(all_txt, limit=15)
             cur["highlights"] = [h for h in cur["highlights"] if h]
@@ -1203,12 +1332,10 @@ def _parse_experiences(lines: List[str]) -> List[Dict[str, Any]]:
 
         start, end, is_cur, span = parse_date_range(line)
         if start and span:
-            # Strip the date range out of the line
             before = line[: span[0]].strip(" |—–-,()[]")
             after = line[span[1] :].strip(" |—–-,()[]")
             rem = " | ".join(p for p in (before, after) if p)
 
-            # Decide whether prev_header_candidate belongs to this entry
             new_title = new_company = new_loc = ""
             if prev_header_candidate and (not rem or _looks_like_location(rem)):
                 new_title, new_company, new_loc = _split_title_company(prev_header_candidate)
@@ -1225,11 +1352,9 @@ def _parse_experiences(lines: List[str]) -> List[Dict[str, Any]]:
                 prev_header_candidate = None
             else:
                 if prev_header_candidate:
-                    # Wait: if prev_header_candidate was set right before this dated line, flush previous entry first
                     if cur and (cur["start_date"] or cur["highlights"]):
                         _flush()
                     if rem and not _looks_like_location(rem):
-                        # e.g., prev line "Senior Engineer — Acme", this line "San Francisco, CA | 2021 - 2023"
                         if any(sep in prev_header_candidate for sep in (" | ", " — ", " – ", " - ", " at ")):
                             new_title, new_company, new_loc = _split_title_company(prev_header_candidate)
                             if not new_loc and rem:
@@ -1247,7 +1372,6 @@ def _parse_experiences(lines: List[str]) -> List[Dict[str, Any]]:
                     if rem:
                         new_title, new_company, new_loc = _split_title_company(rem)
 
-            # Handle classic PDF layout where header line is "Title | Company | Location" followed by date line
             if cur is not None:
                 _flush()
             cur = {
@@ -1264,10 +1388,8 @@ def _parse_experiences(lines: List[str]) -> List[Dict[str, Any]]:
             i += 1
             continue
 
-        # No date range on this line
         if cur is None:
             if prev_header_candidate is not None:
-                # Could be multi-line header before date
                 if i + 1 < len(non_empty) and parse_date_range(non_empty[i + 1])[0]:
                     t1, c1, l1 = _split_title_company(prev_header_candidate)
                     t2, c2, l2 = _split_title_company(line)
@@ -1288,18 +1410,28 @@ def _parse_experiences(lines: List[str]) -> List[Dict[str, Any]]:
             else:
                 prev_header_candidate = line
         else:
-            # Look ahead: is next line a date range? If so, this line starts a new entry!
-            if i + 1 < len(non_empty) and parse_date_range(non_empty[i + 1])[0]:
+            next_is_date = i + 1 < len(non_empty) and bool(parse_date_range(non_empty[i + 1])[0])
+            looks_like_new_header = (
+                not cur["highlights"]
+                and len(line) < 70
+                and not line.endswith(".")
+            ) or (
+                next_is_date and not line.endswith(".")
+            )
+            if next_is_date:
                 prev_header_candidate = line
-            elif not cur["company"] and len(line) < 70 and not line.endswith("."):
+            elif not cur["company"] and looks_like_new_header:
                 t2, c2, l2 = _split_title_company(line)
                 cur["company"] = c2 or t2
                 if l2 and not cur["location"]:
                     cur["location"] = l2
-            elif not cur["location"] and _looks_like_location(line):
+            elif not cur["location"] and not cur["highlights"] and _looks_like_location(line):
                 cur["location"] = line
+            elif cur["highlights"]:
+                # Wrapped continuation of the current bullet highlight.
+                cur["highlights"][-1] = (cur["highlights"][-1] + " " + line).strip()
             else:
-                if line.endswith(".") or len(line) > 55 or cur["highlights"]:
+                if line.endswith(".") or len(line) > 55:
                     cur["description"] = (cur["description"] + " " + line).strip()
                 else:
                     prev_header_candidate = line
@@ -1319,6 +1451,7 @@ def _parse_educations(lines: List[str]) -> List[Dict[str, Any]]:
     def _flush() -> None:
         nonlocal cur
         if cur and (cur["institution"] or cur["degree"]):
+            cur["description"] = cur["description"].strip()
             entries.append(cur)
         cur = None
 
@@ -1336,7 +1469,6 @@ def _parse_educations(lines: List[str]) -> List[Dict[str, Any]]:
         has_deg = bool(_DEGREE_RE.search(txt))
         has_inst = bool(_INSTITUTION_RE.search(txt))
 
-        # Remove date & gpa fragments to inspect core text
         core = txt
         if span:
             core = (core[: span[0]] + " " + core[span[1] :]).strip(" |—–-,()")
@@ -1353,7 +1485,15 @@ def _parse_educations(lines: List[str]) -> List[Dict[str, Any]]:
             ):
                 _flush()
             if cur is None:
-                cur = {"institution": "", "degree": "", "field_of_study": "", "start_date": None, "end_date": None, "grade": ""}
+                cur = {
+                    "institution": "",
+                    "degree": "",
+                    "field_of_study": "",
+                    "start_date": None,
+                    "end_date": None,
+                    "grade": "",
+                    "description": "",
+                }
 
             parts = [p.strip() for p in re.split(r"[|—–]", core) if p.strip()]
             for p in parts:
@@ -1381,7 +1521,11 @@ def _parse_educations(lines: List[str]) -> List[Dict[str, Any]]:
         elif cur is not None:
             if grade and not cur["grade"]:
                 cur["grade"] = grade
-            if not cur["institution"] and core and len(core) < 80:
+            if core and _EDU_STATUS_RE.match(core):
+                cur["description"] = (cur["description"] + " " + core).strip()
+            elif core and _looks_like_location(core):
+                pass
+            elif not cur["institution"] and core and len(core) < 80:
                 cur["institution"] = core
 
         if cur is not None:
@@ -1411,8 +1555,9 @@ def _parse_skills(lines: List[str], full_text: str) -> List[Dict[str, str]]:
     seen = set()
 
     def _add(name: str, fallback_cat: str = "technical") -> None:
-        cleaned = name.strip(" •·▪◦-*:\t.")
-        if not cleaned or len(cleaned) > 48:
+        cleaned = name.lstrip(" •·▪◦-*:\t").rstrip(" •·▪◦-*:\t.")
+        cleaned = re.sub(r"\s+", " ", cleaned).strip()
+        if not cleaned or len(cleaned) > 56:
             return
         if cleaned.lower() in seen:
             return
@@ -1420,18 +1565,45 @@ def _parse_skills(lines: List[str], full_text: str) -> List[Dict[str, str]]:
         cat = keywords.guess_category(cleaned, default=fallback_cat)
         skills.append({"name": cleaned, "category": cat})
 
+    # Group lines under category labels so wrapped skill lines merge before splitting.
+    groups: List[Tuple[str, bool, List[str]]] = []  # (fallback_cat, labeled, content_lines)
+    active_cat = "technical"
+    active_labeled = False
+    buf: List[str] = []
+
+    def _flush_group() -> None:
+        nonlocal buf
+        if buf:
+            groups.append((active_cat, active_labeled, buf))
+            buf = []
+
     for raw in lines:
         line = raw.strip()
         if not line:
             continue
-        fallback = "technical"
         if ":" in line:
             label, rest = line.split(":", 1)
-            if len(label.strip()) <= 30 and rest.strip():
-                fallback = _guess_group_category(label)
-                line = rest.strip()
-        # Split carefully: keep CI/CD, UI/UX, HTML/CSS intact when no spaces around slash
-        tokens = re.split(r"[,;|•·]|\s+/\s+", line)
+            if len(label.strip()) <= 40 and (not rest.strip() or not re.search(r"[,;|]", label)):
+                _flush_group()
+                active_cat = _guess_group_category(label)
+                active_labeled = True
+                if rest.strip():
+                    buf.append(rest.strip())
+                continue
+        buf.append(line)
+    _flush_group()
+
+    for fallback, labeled, glines in groups:
+        merged = ""
+        for part in glines:
+            if not merged:
+                merged = part
+            elif labeled or merged.endswith(("&", ",", "/", "-", "(")) or not re.search(r"[,;|•·]", part):
+                merged = f"{merged} {part}"
+            else:
+                merged = f"{merged}, {part}"
+        # Keep CI/CD, UI/UX, HTML/CSS intact when there are no spaces around slash.
+        tokens = re.split(r"[,;|•·]|\s+/\s+", merged)
         for tok in tokens:
             _add(tok, fallback_cat=fallback)
 
@@ -1447,45 +1619,70 @@ def _parse_projects(lines: List[str]) -> List[Dict[str, Any]]:
         return []
     projects: List[Dict[str, Any]] = []
     cur: Optional[Dict[str, Any]] = None
+    in_bullet = False
 
     def _flush() -> None:
-        nonlocal cur
+        nonlocal cur, in_bullet
         if cur and cur["name"]:
             if not cur["technologies"]:
                 cur["technologies"] = keywords.extract_keywords(
-                    cur["name"] + " " + cur["description"], limit=12
+                    " ".join([cur["name"], cur.get("role", ""), cur["description"]]), limit=12
                 )
             cur["description"] = cur["description"].strip()
             projects.append(cur)
         cur = None
+        in_bullet = False
 
-    for line in non_empty:
+    for idx, line in enumerate(non_empty):
         bm = _BULLET_RE.match(line)
         if bm and cur is not None:
             txt = bm.group(1).strip()
             cur["description"] = (cur["description"] + " " + txt).strip()
+            in_bullet = True
             continue
         if re.match(r"^(?:tech(?:nologies)?|stack)\s*:", line, re.I) and cur is not None:
             rest = line.split(":", 1)[1]
-            techs = [t.strip() for t in re.split(r"[,;|•·]", rest) if t.strip()]
-            cur["technologies"] = techs
+            cur["technologies"] = [t.strip() for t in re.split(r"[,;|•·]", rest) if t.strip()]
+            in_bullet = False
             continue
-        if " | " in line or " — " in line or " – " in line or _URL_RE.search(line) or (len(line) < 65 and not line.endswith(".")):
-            if cur is not None and (cur["description"] or len(line) < 65):
+        if cur is not None and not cur["url"] and _looks_like_bare_url(line):
+            cur["url"] = _norm_url(line)
+            in_bullet = False
+            continue
+
+        nxt = non_empty[idx + 1] if idx + 1 < len(non_empty) else ""
+        next_is_proj_meta = bool(nxt) and (
+            _looks_like_bare_url(nxt)
+            or bool(re.match(r"^(?:tech(?:nologies)?|stack)\s*:", nxt, re.I))
+        )
+        has_delim = (" | " in line or " — " in line or " – " in line)
+        looks_like_cont = (
+            in_bullet
+            and not has_delim
+            and not next_is_proj_meta
+            and (line.endswith(".") or line[0].islower() or line[0] in ">),;")
+        )
+        starts_new = (
+            cur is None
+            or (has_delim and not looks_like_cont and not line.endswith("."))
+            or (next_is_proj_meta and not looks_like_cont and not line.endswith("."))
+            or (not in_bullet and not looks_like_cont and len(line) < 65 and not line.endswith(".") and cur is not None and bool(cur["description"]))
+        )
+        if starts_new:
+            if cur is not None:
                 _flush()
-            if cur is None:
-                um = _URL_RE.search(line)
-                url = _norm_url(um.group(0)) if um else ""
-                cleaned = line.replace(um.group(0), "").strip(" |—–-,()") if um else line
-                parts = re.split(r"\s*[|—–]\s*", cleaned, maxsplit=1)
-                name = parts[0].strip()
-                desc = parts[1].strip() if len(parts) > 1 else ""
-                cur = {"name": name, "url": url, "description": desc, "technologies": []}
-                continue
+            um = _URL_RE.search(line)
+            url = _norm_url(um.group(0)) if um else ""
+            cleaned = line.replace(um.group(0), "").strip(" |—–-,()") if um else line
+            parts = re.split(r"\s*[|—–]\s*", cleaned, maxsplit=1)
+            name = parts[0].strip()
+            role = parts[1].strip() if len(parts) > 1 else ""
+            cur = {"name": name, "role": role, "url": url, "description": "", "technologies": []}
+            in_bullet = False
+            continue
+
         if cur is not None:
             cur["description"] = (cur["description"] + " " + line).strip()
-        else:
-            cur = {"name": line[:80], "url": "", "description": "", "technologies": []}
 
     _flush()
     return projects
@@ -1575,7 +1772,7 @@ def _estimate_years(text: str, experiences: List[Dict[str, Any]]) -> Optional[fl
 
 def heuristic_parse(text: str) -> Dict[str, Any]:
     parsed = _empty_parsed()
-    lines = _clean_text(text).split("\n")
+    lines = _preprocess_lines(_clean_text(text).split("\n"))
     header_lines, sections = _split_sections(lines)
     _parse_header(header_lines, parsed)
 

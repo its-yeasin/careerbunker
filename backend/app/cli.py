@@ -473,6 +473,56 @@ def cmd_seed_demo_jobs(args) -> int:
     return 0
 
 
+def cmd_import_resume(args) -> int:
+    from pathlib import Path
+    from app.services import resume_parser, storage
+
+    migrate(get_database())
+    path = Path(args.file)
+    if not path.is_file():
+        print(f"File not found: {path}", file=sys.stderr)
+        return 1
+    raw = path.read_bytes()
+    ctype = storage.guess_type(path.name, None)
+    parsed_res = resume_parser.parse_resume(content=raw, filename=path.name, content_type=ctype)
+    with session_scope() as db:
+        user = db.find_one("users", {"email": args.email.strip().lower()})
+        if not user:
+            print(f"User {args.email} not found.", file=sys.stderr)
+            return 1
+        stored = storage.save_bytes(
+            db,
+            user_id=user["id"],
+            kind="resume_upload",
+            filename=path.name,
+            content=raw,
+            content_type=ctype,
+        )
+        applied = profile_svc.apply_parsed_resume(
+            db,
+            user,
+            parsed_res["parsed"],
+            mode=args.mode,
+            create_resume=not args.no_resume,
+            file_id=stored["id"],
+        )
+    print(
+        json.dumps(
+            {
+                "user_email": args.email.strip().lower(),
+                "mode": args.mode,
+                "engine": parsed_res["engine"],
+                "counts": applied["counts"],
+                "resume_id": applied["resume_id"],
+                "completeness": applied["profile"]["completeness"],
+                "warnings": parsed_res["warnings"],
+            },
+            indent=2,
+        )
+    )
+    return 0
+
+
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(prog="careerbunker", description="CareerBunker management CLI")
     sub = parser.add_subparsers(dest="command", required=True)
@@ -498,6 +548,13 @@ def build_parser() -> argparse.ArgumentParser:
     p_seed = sub.add_parser("seed-demo-jobs", help="Seed realistic demo jobs and score them for users")
     p_seed.add_argument("--email", default=None, help="Limit attachment to a specific user email")
     p_seed.set_defaults(func=cmd_seed_demo_jobs)
+
+    p_imp = sub.add_parser("import-resume", help="Parse a resume file and import it as an unverified profile draft")
+    p_imp.add_argument("--email", required=True)
+    p_imp.add_argument("--file", required=True)
+    p_imp.add_argument("--mode", choices=("merge", "replace"), default="merge")
+    p_imp.add_argument("--no-resume", action="store_true", help="Do not create a resume builder entry")
+    p_imp.set_defaults(func=cmd_import_resume)
 
     return parser
 

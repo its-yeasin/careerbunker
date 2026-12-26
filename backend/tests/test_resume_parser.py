@@ -201,6 +201,112 @@ class ResumeParserTests(unittest.TestCase):
             self.assertEqual(res["parsed"]["headline"], "Backend Architect")
             self.assertEqual(len(res["parsed"]["certifications"]), 1)
 
+    def test_chromium_style_layout_regression(self):
+        # Purely synthetic fixture reproducing multi-line header, standalone bullets,
+        # wrapped lines, skill category sub-labels, project meta, and running footers.
+        text = "\n".join([
+            "Alex Rivera",
+            "Full-Stack Engineer | Next.js, TypeScript, ASP.NET Core (C#), PostgreSQL",
+            "Springfield, Exampleland (Open to Remote)",
+            "|",
+            "alex.rivera@example.com",
+            "|",
+            "+44 7700-900123",
+            "|",
+            "alexrivera.dev",
+            "|",
+            "github.com/alexrivera",
+            "linkedin.com/in/alexrivera",
+            "PROFESSIONAL SUMMARY",
+            "Full-stack engineer with 4+ years of experience building B2B SaaS products.",
+            "EXPERIENCE",
+            "Senior Software Developer",
+            "2022 - Present",
+            "Northwind Labs",
+            "Bristol, Exampleland",
+            "•",
+            "Architected multi-tenant billing workflows using Next.js,",
+            "TypeScript, ASP.NET Core, and PostgreSQL.",
+            "•",
+            "Built automated scheduled backups across Linux and Docker",
+            "with structured audit logging.",
+            "TECHNICAL SKILLS",
+            "Languages:",
+            "TypeScript, C#, SQL",
+            "Backend & APIs:",
+            "ASP.NET Core, .NET, Node.js, Billing &",
+            "Subscription Systems",
+            "Cloud, DevOps & Systems:",
+            "Docker, Linux, CI/CD",
+            "SELECTED PROJECTS",
+            "CloudDock | Full-Stack (Frontend & Backend)",
+            "clouddock.example.com",
+            "Tech: Next.js, TypeScript, PostgreSQL",
+            "•",
+            "Engineered instance provisioning dashboards and renewal flows",
+            "across customer and admin views.",
+            "Alex Rivera - Full-Stack Engineer",
+            "Page 1 of 2",
+            "",
+            "BackupKit | Desktop App",
+            "backupkit.example.com",
+            "Tech: Electron.js, Node.js, React",
+            "•",
+            "Implemented scheduled database dump orchestration with",
+            "retention pruning.",
+            "EDUCATION",
+            "BBA in Management",
+            "Currently Pursuing",
+            "Riverside College, Springfield",
+            "Springfield, Exampleland",
+            "Alex Rivera - Full-Stack Engineer",
+            "Page 2 of 2",
+        ])
+        p = resume_parser.parse_resume(text=text)["parsed"]
+        self.assertEqual(p["full_name"], "Alex Rivera")
+        self.assertEqual(p["email"], "alex.rivera@example.com")
+        self.assertEqual(p["phone"], "+44 7700-900123")
+        self.assertEqual(p["location"], "Springfield, Exampleland (Open to Remote)")
+        self.assertEqual(p["website"], "https://alexrivera.dev")
+        self.assertEqual(p["github_url"], "https://github.com/alexrivera")
+        self.assertEqual(p["linkedin_url"], "https://linkedin.com/in/alexrivera")
+        self.assertNotIn("asp.net", p["website"].lower())
+        self.assertEqual(p["years_experience"], 4.0)
+
+        self.assertEqual(len(p["experiences"]), 1)
+        exp = p["experiences"][0]
+        self.assertEqual(exp["company"], "Northwind Labs")
+        self.assertEqual(exp["title"], "Senior Software Developer")
+        self.assertTrue(exp["is_current"])
+        self.assertEqual(len(exp["highlights"]), 2)
+        self.assertIn("ASP.NET Core", exp["highlights"][0])
+        self.assertIn("audit logging", exp["highlights"][1])
+        self.assertEqual(exp["description"], "")
+
+        skill_names = {s["name"] for s in p["skills"]}
+        self.assertIn("ASP.NET Core", skill_names)
+        self.assertIn(".NET", skill_names)
+        self.assertIn("Billing & Subscription Systems", skill_names)
+        self.assertIn("Docker", skill_names)
+        self.assertFalse(any("DevOps & Systems:" in n for n in skill_names))
+        self.assertEqual(p["languages"], [])
+
+        self.assertEqual(len(p["projects"]), 2)
+        self.assertEqual(p["projects"][0]["name"], "CloudDock")
+        self.assertEqual(p["projects"][0]["role"], "Full-Stack (Frontend & Backend)")
+        self.assertEqual(p["projects"][0]["url"], "https://clouddock.example.com")
+        self.assertIn("admin views", p["projects"][0]["description"])
+        self.assertEqual(p["projects"][1]["name"], "BackupKit")
+        self.assertEqual(p["projects"][1]["url"], "https://backupkit.example.com")
+        self.assertIn("retention pruning", p["projects"][1]["description"])
+
+        self.assertEqual(len(p["educations"]), 1)
+        edu = p["educations"][0]
+        self.assertEqual(edu["degree"], "BBA")
+        self.assertEqual(edu["field_of_study"], "Management")
+        self.assertEqual(edu["institution"], "Riverside College, Springfield")
+        self.assertEqual(edu["description"], "Currently Pursuing")
+
 
 if __name__ == "__main__":
     unittest.main()

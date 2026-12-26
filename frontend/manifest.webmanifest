@@ -1,0 +1,10 @@
+{
+  "name": "CareerBunker",
+  "short_name": "CareerBunker",
+  "description": "Your Career Command Center.",
+  "start_url": "/app",
+  "display": "standalone",
+  "background_color": "#0F0F0C",
+  "theme_color": "#0F0F0C",
+  "icons": [{ "src": "/assets/img/favicon.svg", "sizes": "any", "type": "image/svg+xml" }]
+}

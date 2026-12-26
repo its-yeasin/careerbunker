@@ -1,0 +1,91 @@
+# CareerBunker production stack:
+#   docker compose up -d --build
+# Services: PostgreSQL, API (serves the web app), worker (24/7 automation), scheduler, Caddy (automatic HTTPS).
+# Configure via .env (see .env.example). Set DOMAIN for Caddy's automatic TLS certificate.
+
+x-app: &app
+  build: .
+  image: careerbunker:latest
+  restart: unless-stopped
+  env_file: .env
+  environment:
+    DATABASE_URL: postgresql://${POSTGRES_USER:-careerbunker}:${POSTGRES_PASSWORD:-careerbunker}@db:5432/${POSTGRES_DB:-careerbunker}
+    STORAGE_LOCAL_PATH: /data/storage
+    AUTO_MIGRATE: "false"
+  volumes:
+    - appdata:/data
+  depends_on:
+    db:
+      condition: service_healthy
+    migrate:
+      condition: service_completed_successfully
+
+services:
+  db:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-careerbunker}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-careerbunker}
+      POSTGRES_DB: ${POSTGRES_DB:-careerbunker}
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-careerbunker} -d ${POSTGRES_DB:-careerbunker}"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+
+  migrate:
+    build: .
+    image: careerbunker:latest
+    env_file: .env
+    environment:
+      DATABASE_URL: postgresql://${POSTGRES_USER:-careerbunker}:${POSTGRES_PASSWORD:-careerbunker}@db:5432/${POSTGRES_DB:-careerbunker}
+    command: ["python", "-m", "app.cli", "migrate"]
+    depends_on:
+      db:
+        condition: service_healthy
+    restart: "no"
+
+  api:
+    <<: *app
+    command: ["uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8000", "--proxy-headers", "--forwarded-allow-ips", "*", "--workers", "${API_WORKERS:-2}"]
+    expose:
+      - "8000"
+
+  worker:
+    <<: *app
+    command: ["python", "-m", "app.cli", "worker"]
+    deploy:
+      replicas: ${WORKER_REPLICAS:-1}
+    healthcheck:
+      disable: true
+
+  scheduler:
+    <<: *app
+    command: ["python", "-m", "app.cli", "scheduler"]
+    healthcheck:
+      disable: true
+
+  caddy:
+    image: caddy:2-alpine
+    restart: unless-stopped
+    ports:
+      - "80:80"
+      - "443:443"
+    environment:
+      DOMAIN: ${DOMAIN:-localhost}
+      ACME_EMAIL: ${ACME_EMAIL:-}
+    volumes:
+      - ./deploy/Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
+    depends_on:
+      - api
+
+volumes:
+  pgdata:
+  appdata:
+  caddy_data:
+  caddy_config:

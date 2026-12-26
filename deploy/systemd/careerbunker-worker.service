@@ -1,0 +1,22 @@
+[Unit]
+Description=CareerBunker background worker + scheduler (24/7 automation)
+After=network-online.target careerbunker-api.service
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=careerbunker
+Group=careerbunker
+WorkingDirectory=/opt/careerbunker/backend
+EnvironmentFile=/opt/careerbunker/.env
+ExecStart=/opt/careerbunker/venv/bin/python -m app.cli run-all
+Restart=always
+RestartSec=5
+KillSignal=SIGTERM
+TimeoutStopSec=60
+NoNewPrivileges=true
+ProtectSystem=full
+PrivateTmp=true
+
+[Install]
+WantedBy=multi-user.target

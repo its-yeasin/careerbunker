@@ -1,0 +1,22 @@
+[Unit]
+Description=CareerBunker API
+After=network-online.target postgresql.service
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=careerbunker
+Group=careerbunker
+WorkingDirectory=/opt/careerbunker/backend
+EnvironmentFile=/opt/careerbunker/.env
+Environment=AUTO_MIGRATE=false
+ExecStartPre=/opt/careerbunker/venv/bin/python -m app.cli migrate
+ExecStart=/opt/careerbunker/venv/bin/uvicorn app.main:app --host 127.0.0.1 --port 8000 --proxy-headers --workers 2
+Restart=always
+RestartSec=3
+NoNewPrivileges=true
+ProtectSystem=full
+PrivateTmp=true
+
+[Install]
+WantedBy=multi-user.target

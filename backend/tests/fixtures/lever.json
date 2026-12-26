@@ -1,0 +1,20 @@
+[
+  {
+    "id": "lev-abc-123",
+    "text": "Senior Frontend Engineer",
+    "hostedUrl": "https://jobs.lever.co/netlify/lev-abc-123",
+    "applyUrl": "https://jobs.lever.co/netlify/lev-abc-123/apply",
+    "createdAt": 1766640000000,
+    "workplaceType": "remote",
+    "categories": {
+      "location": "Remote",
+      "team": "Web Platform",
+      "commitment": "Full-time"
+    },
+    "description": "<p>Build fast developer tooling using React and TypeScript.</p>",
+    "lists": [
+      {"text": "Requirements", "content": "<li>5+ years React</li><li>TypeScript expertise</li>"}
+    ],
+    "salaryRange": {"min": 150000, "max": 185000, "currency": "USD", "interval": "per-year-salary"}
+  }
+]

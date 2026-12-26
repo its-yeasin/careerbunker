@@ -1,0 +1,14 @@
+{
+  "jobs": [
+    {
+      "id": 555001,
+      "title": "Staff Software Engineer, Billing",
+      "absolute_url": "https://boards.greenhouse.io/acme/jobs/555001",
+      "location": {"name": "Remote - North America"},
+      "updated_at": "2026-12-25T14:20:00-05:00",
+      "departments": [{"name": "Engineering"}],
+      "offices": [{"name": "Remote"}],
+      "content": "&lt;p&gt;Own core billing APIs with Python, TypeScript, and PostgreSQL. $190,000 - $230,000.&lt;/p&gt;"
+    }
+  ]
+}

@@ -1,0 +1,20 @@
+{
+  "jobs": [
+    {
+      "id": 9944,
+      "url": "https://jobicy.com/jobs/9944-platform-engineer",
+      "jobTitle": "Platform Engineer",
+      "companyName": "Skyline IO",
+      "companyLogo": "https://jobicy.com/logo/skyline.png",
+      "jobIndustry": ["Engineering"],
+      "jobType": ["Full-time"],
+      "jobGeo": "Europe",
+      "jobLevel": "Senior",
+      "jobDescription": "<p>Kubernetes, Terraform, AWS, CI/CD.</p>",
+      "pubDate": "2026-12-25 11:00:00",
+      "annualSalaryMin": 90000,
+      "annualSalaryMax": 120000,
+      "salaryCurrency": "EUR"
+    }
+  ]
+}

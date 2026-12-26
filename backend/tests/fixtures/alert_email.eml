@@ -1,0 +1,22 @@
+From: LinkedIn Job Alerts <jobalerts-noreply@linkedin.com>
+To: operator@example.com
+Subject: New jobs for Senior Python Engineer
+Date: Fri, 25 Dec 2026 09:00:00 +0000
+MIME-Version: 1.0
+Content-Type: text/html; charset="utf-8"
+
+<html><body>
+  <table>
+    <tr><td>
+      <a href="https://www.linkedin.com/comm/jobs/view/3999001122?trk=email&amp;refId=abc">Senior Python Engineer</a><br>
+      Helios Tech · Remote (United States) · $160,000 - $190,000 / year
+    </td></tr>
+    <tr><td>
+      <a href="https://www.indeed.com/viewjob?jk=deadbeef99&amp;utm_source=alert">Staff Backend Engineer</a><br>
+      Beacon Systems | New York, NY
+    </td></tr>
+    <tr><td>
+      <a href="https://www.linkedin.com/comm/jobs/view/3999001122/unsubscribe">Unsubscribe</a>
+    </td></tr>
+  </table>
+</body></html>

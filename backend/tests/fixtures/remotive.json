@@ -1,0 +1,18 @@
+{
+  "jobs": [
+    {
+      "id": 7711,
+      "url": "https://remotive.com/remote-jobs/software-dev/7711",
+      "title": "Senior Full Stack Developer",
+      "company_name": "NovaStack",
+      "company_logo": "https://remotive.com/logo/novastack.png",
+      "category": "Software Development",
+      "tags": ["Python", "React", "Docker"],
+      "job_type": "full_time",
+      "publication_date": "2026-12-24T15:00:00",
+      "candidate_required_location": "USA, Canada",
+      "salary": "$130k - $165k",
+      "description": "<p>Full stack SaaS development with Python, FastAPI, React, TypeScript.</p>"
+    }
+  ]
+}

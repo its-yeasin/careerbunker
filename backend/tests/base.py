@@ -9,7 +9,7 @@ from pathlib import Path
 
 _TMP = tempfile.mkdtemp(prefix="careerbunker-test-")
 os.environ["ENVIRONMENT"] = "test"
-os.environ["DATABASE_URL"] = f"sqlite:///{_TMP}/test.db"
+os.environ["DATABASE_URL"] = os.environ.get("TEST_DATABASE_URL") or f"sqlite:///{_TMP}/test.db"
 os.environ["STORAGE_LOCAL_PATH"] = f"{_TMP}/storage"
 os.environ["SERVE_FRONTEND"] = "false"
 os.environ["AI_PROVIDER"] = "local"

@@ -57,6 +57,8 @@ def plan_for(user: Dict[str, Any]) -> Dict[str, Any]:
 
 def limit(user: Dict[str, Any], key: str) -> int:
     if user.get("role") == "admin":
+        if key == "min_discovery_interval_minutes":
+            return 5
         return 10**9
     return int(plan_for(user)["limits"].get(key, 0))
 
@@ -73,6 +75,8 @@ def usage(db: Session, user_id: str, metric: str, period_kind: str = "day") -> i
 
 def consume(db: Session, user: Dict[str, Any], metric: str, limit_key: str, amount: int = 1, period_kind: str = "day") -> None:
     """Increment a usage counter, raising PlanLimitExceeded if it would exceed the plan limit."""
+    from app.db import now_iso
+
     cap = limit(user, limit_key)
     period = _period(period_kind)
     current = usage(db, user["id"], metric, period_kind)
@@ -81,8 +85,9 @@ def consume(db: Session, user: Dict[str, Any], metric: str, limit_key: str, amou
             f"Your {plan_for(user)['name']} plan allows {cap} {metric.replace('_', ' ')} per {period_kind}. Upgrade for more.",
             details={"metric": metric, "limit": cap, "used": current},
         )
+    ts = now_iso()
     db.execute(
-        "INSERT INTO usage_counters (id, user_id, metric, period, count) VALUES (?, ?, ?, ?, ?) "
-        "ON CONFLICT (user_id, metric, period) DO UPDATE SET count = usage_counters.count + ?",
-        [__import__("uuid").uuid4().hex, user["id"], metric, period, amount, amount],
+        "INSERT INTO usage_counters (id, user_id, metric, period, count, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?) "
+        "ON CONFLICT (user_id, metric, period) DO UPDATE SET count = usage_counters.count + ?, updated_at = ?",
+        [__import__("uuid").uuid4().hex, user["id"], metric, period, amount, ts, ts, amount, ts],
     )

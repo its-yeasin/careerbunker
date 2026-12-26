@@ -1,0 +1,15 @@
+{
+  "content": [
+    {
+      "id": "sr-8899",
+      "name": "Lead Data Engineer",
+      "company": {"name": "Square"},
+      "location": {"city": "San Francisco", "region": "CA", "country": "US", "remote": true, "hybrid": false},
+      "releasedDate": "2026-12-24T10:00:00.000Z",
+      "typeOfEmployment": {"label": "Full-time"},
+      "experienceLevel": {"label": "Mid-Senior level"},
+      "department": {"label": "Data Platform"},
+      "ref": "https://api.smartrecruiters.com/v1/companies/Square/postings/sr-8899"
+    }
+  ]
+}

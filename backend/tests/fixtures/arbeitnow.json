@@ -1,0 +1,16 @@
+{
+  "data": [
+    {
+      "slug": "senior-backend-berlin-123",
+      "company_name": "AlpenTech GmbH",
+      "title": "Senior Backend Engineer",
+      "description": "<p>Build distributed systems in Python and PostgreSQL. €80k - €100k per year.</p>",
+      "remote": false,
+      "url": "https://www.arbeitnow.com/jobs/senior-backend-berlin-123",
+      "tags": ["Backend", "Python"],
+      "job_types": ["Full-time"],
+      "location": "Berlin, Germany",
+      "created_at": 1766640000
+    }
+  ]
+}

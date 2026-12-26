@@ -1,0 +1,36 @@
+[
+  {
+    "legal": "API Terms of Service: link back to Remote OK",
+    "last_updated": 1735000000
+  },
+  {
+    "id": "rok-1001",
+    "slug": "senior-python-engineer-acme",
+    "position": "Senior Python Engineer",
+    "company": "Acme Corp",
+    "company_logo": "https://cdn.example.com/acme.png",
+    "location": "Worldwide",
+    "tags": ["python", "fastapi", "postgresql", "remote"],
+    "description": "<p>Build APIs with Python, FastAPI, and PostgreSQL.</p><script>alert(1)</script>",
+    "date": "2026-12-25T10:00:00+00:00",
+    "epoch": 1798192800,
+    "url": "https://remoteok.com/remote-jobs/rok-1001",
+    "apply_url": "https://acme.example/apply/1001",
+    "salary_min": 140000,
+    "salary_max": 180000
+  },
+  {
+    "id": "rok-1002",
+    "slug": "frontend-react-dev-beta",
+    "position": "Frontend Engineer (React)",
+    "company": "Beta Labs",
+    "location": "Remote, Europe",
+    "tags": ["react", "typescript"],
+    "description": "TypeScript, React, Next.js, Tailwind CSS.",
+    "date": "2026-12-24T18:00:00+00:00",
+    "epoch": 1798135200,
+    "url": "https://remoteok.com/remote-jobs/rok-1002",
+    "salary_min": 95000,
+    "salary_max": 125000
+  }
+]

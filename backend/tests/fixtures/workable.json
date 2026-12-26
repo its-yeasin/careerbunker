@@ -1,0 +1,16 @@
+{
+  "name": "Acme Labs",
+  "results": [
+    {
+      "shortcode": "WK12345",
+      "title": "Backend Engineer (Python)",
+      "location": {"city": "London", "country": "United Kingdom"},
+      "remote": false,
+      "workplace": "hybrid",
+      "type": "full_time",
+      "department": ["Engineering"],
+      "published": "2026-12-25T07:00:00Z",
+      "url": "https://apply.workable.com/acme-labs/j/WK12345/"
+    }
+  ]
+}

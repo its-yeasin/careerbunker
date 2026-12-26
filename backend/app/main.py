@@ -7,6 +7,7 @@ import pkgutil
 import threading
 import time
 import uuid
+from contextlib import asynccontextmanager
 from pathlib import Path
 
 from fastapi import APIRouter, FastAPI, Request
@@ -79,6 +80,7 @@ def create_app() -> FastAPI:
         docs_url="/api/docs",
         redoc_url=None,
         openapi_url="/api/openapi.json",
+        lifespan=_lifespan,
     )
     register_error_handlers(app)
 
@@ -135,20 +137,26 @@ def create_app() -> FastAPI:
     if settings.serve_frontend:
         _mount_frontend(app)
 
-    @app.on_event("startup")
-    def _startup() -> None:
-        import os
-
-        if os.environ.get("AUTO_MIGRATE", "true").lower() != "false":
-            bootstrap()
-        if settings.embedded_worker:
-            from app.workers import runner
-
-            t = threading.Thread(target=runner.run_forever, kwargs={"with_scheduler": True}, name="cb-embedded-worker", daemon=True)
-            t.start()
-            log.info("Embedded worker + scheduler started")
-
     return app
+
+
+@asynccontextmanager
+async def _lifespan(app: FastAPI):
+    import os
+
+    if os.environ.get("AUTO_MIGRATE", "true").lower() != "false":
+        bootstrap()
+    stop_event = None
+    if settings.embedded_worker:
+        from app.workers import runner
+
+        stop_event = getattr(runner, "STOP", None)
+        t = threading.Thread(target=runner.run_forever, kwargs={"with_scheduler": True}, name="cb-embedded-worker", daemon=True)
+        t.start()
+        log.info("Embedded worker + scheduler started")
+    yield
+    if stop_event is not None:
+        stop_event.set()
 
 
 def _mount_frontend(app: FastAPI) -> None:
@@ -165,7 +173,8 @@ def _mount_frontend(app: FastAPI) -> None:
             return JSONResponse(status_code=404, content={"error": {"code": "not_found", "message": "Not found"}})
         candidate = (root / full_path).resolve()
         if full_path and root in candidate.parents and candidate.is_file():
-            headers = {"Cache-Control": "public, max-age=3600"} if "/assets/" in f"/{full_path}" else {"Cache-Control": "no-cache"}
+            long_lived = full_path.endswith((".woff2", ".png", ".jpg", ".ico"))
+            headers = {"Cache-Control": "public, max-age=604800" if long_lived else "no-cache"}
             return FileResponse(candidate, headers=headers)
         return FileResponse(index, headers={"Cache-Control": "no-cache"})
 

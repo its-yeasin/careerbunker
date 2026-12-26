@@ -165,7 +165,7 @@ class Settings:
             if self.secret_key.startswith("dev-insecure") or len(self.secret_key) < 32:
                 problems.append("SECRET_KEY must be a random value of at least 32 characters")
             if not self.encryption_key:
-                problems.append("ENCRYPTION_KEY must be set (python -m app.cli keys)")
+                problems.append("ENCRYPTION_KEY must be set (python -m app.cli generate-keys)")
             if not self.cookie_secure:
                 problems.append("COOKIE_SECURE should be true when served over HTTPS")
         return problems

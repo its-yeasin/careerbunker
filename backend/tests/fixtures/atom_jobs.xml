@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<feed xmlns="http://www.w3.org/2005/Atom">
+  <title>Example Engineering Jobs</title>
+  <entry>
+    <id>tag:example.com,2026:job-42</id>
+    <title>Senior DevOps Engineer at CloudForge</title>
+    <link rel="alternate" href="https://cloudforge.example/careers/42" />
+    <published>2026-12-25T08:00:00Z</published>
+    <category term="DevOps" />
+    <category term="AWS" />
+    <summary type="html">&lt;p&gt;Own Terraform, AWS, Docker, and Kubernetes infrastructure.&lt;/p&gt;</summary>
+  </entry>
+</feed>

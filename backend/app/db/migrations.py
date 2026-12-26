@@ -40,16 +40,24 @@ MIGRATIONS: List[Tuple[int, str, Callable[[Session], None]]] = [
 ]
 
 
+def _lock(db: Session) -> None:
+    """Serialize concurrent migrators (several API/worker processes may boot at once)."""
+    if db.is_postgres:
+        db.execute("SELECT pg_advisory_xact_lock(724113)")
+    else:
+        # Any write statement takes SQLite's RESERVED lock for the rest of the transaction.
+        db.execute("UPDATE schema_migrations SET description = description WHERE version < 0")
+
+
 def migrate(database: Database) -> List[int]:
     applied: List[int] = []
     with database.session() as db:
         db.execute("CREATE TABLE IF NOT EXISTS schema_migrations (version INTEGER PRIMARY KEY, description TEXT, applied_at TEXT)")
-    with database.session() as db:
-        done = {int(r["version"]) for r in db.all("SELECT version FROM schema_migrations")}
     for version, description, fn in MIGRATIONS:
-        if version in done:
-            continue
         with database.session() as db:
+            _lock(db)
+            if db.scalar("SELECT COUNT(*) FROM schema_migrations WHERE version = ?", [version]):
+                continue
             log.info("Applying migration %s: %s", version, description)
             fn(db)
             db.execute(

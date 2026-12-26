@@ -1,0 +1,11 @@
+# CareerBunker backend runtime dependencies.
+# The backend is deliberately lean: everything else (HTTP client, JWT, PDF/DOCX
+# rendering, resume parsing, task queue, HTML sanitizer) is implemented in-house.
+fastapi>=0.115,<1.0
+pydantic>=2.7,<3
+uvicorn[standard]>=0.30
+python-multipart>=0.0.9
+cryptography>=42
+
+# PostgreSQL driver (used automatically when DATABASE_URL starts with postgresql://)
+psycopg[binary]>=3.1

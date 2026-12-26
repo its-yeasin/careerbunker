@@ -1,0 +1,21 @@
+{
+  "jobs": [
+    {
+      "id": "ash-xyz-9",
+      "title": "Senior Product Engineer",
+      "location": "Remote (US/EU)",
+      "isRemote": true,
+      "workplaceType": "Remote",
+      "employmentType": "FullTime",
+      "department": "Engineering",
+      "team": "Core Product",
+      "jobUrl": "https://jobs.ashbyhq.com/linear/ash-xyz-9",
+      "applyUrl": "https://jobs.ashbyhq.com/linear/ash-xyz-9/application",
+      "publishedAt": "2026-12-25T16:00:00Z",
+      "descriptionHtml": "<p>Craft crisp tools with TypeScript, React, and GraphQL.</p>",
+      "compensation": {
+        "compensationTierSummary": "$180K – $220K • Offers Equity"
+      }
+    }
+  ]
+}

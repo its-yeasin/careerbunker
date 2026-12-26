@@ -153,14 +153,20 @@ def _send_verification(db: Session, user: Dict[str, Any]) -> None:
 @router.post("/register", status_code=201)
 def register(body: RegisterIn, request: Request, response: Response, db: Session = Depends(get_db)):
     ratelimit.enforce(f"register:{client_ip(request)}", 10, 3600)
+    from app.services import plans, system
+
     first_user = db.count("users") == 0
-    if not settings.allow_registration and not first_user:
-        raise Forbidden("Registration is currently closed.")
+    global_cfg = system.get_global_settings(db)
+    if not first_user and (not settings.allow_registration or not global_cfg.get("registration_open", True)):
+        raise Forbidden("Registration is currently closed.", code="registration_closed")
     problem = validate_password_strength(body.password)
     if problem:
         raise AppError(problem, code="weak_password")
     if db.find_one("users", {"email": body.email}):
         raise Conflict("An account with this email already exists.")
+    default_plan = global_cfg.get("default_plan", "free")
+    if default_plan not in plans.PLANS:
+        default_plan = "free"
     user = db.insert(
         "users",
         {
@@ -168,6 +174,7 @@ def register(body: RegisterIn, request: Request, response: Response, db: Session
             "password_hash": hash_password(body.password),
             "full_name": body.full_name.strip(),
             "role": "admin" if first_user else "user",  # first account becomes the platform admin
+            "plan": "free" if first_user else default_plan,
             "last_login_at": now_iso(),
         },
     )

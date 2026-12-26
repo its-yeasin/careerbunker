@@ -1,0 +1,21 @@
+{
+  "jobs": [
+    {
+      "guid": "https://himalayas.app/companies/zenith/jobs/ml-eng",
+      "applicationLink": "https://zenith.example/jobs/ml-eng",
+      "title": "Machine Learning Engineer",
+      "companyName": "Zenith AI",
+      "companyLogo": "https://cdn.himalayas.app/zenith.png",
+      "employmentType": "Full Time",
+      "minSalary": 160000,
+      "maxSalary": 205000,
+      "currency": "USD",
+      "seniorities": ["Senior"],
+      "locationRestrictions": ["United States", "United Kingdom"],
+      "categories": ["AI & Machine Learning"],
+      "description": "<p>Productionize PyTorch and LLM pipelines.</p>",
+      "pubDate": 1766650000,
+      "expiryDate": 1769242000
+    }
+  ]
+}

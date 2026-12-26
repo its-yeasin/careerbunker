@@ -104,7 +104,7 @@ export function promptDialog({ title, label, value = "", placeholder = "", confi
         <footer class="modal-foot"><button type="button" class="btn btn-ghost" data-action="cancel">Cancel</button><button class="btn btn-primary">${confirmLabel}</button></footer>
       </form>`,
       actions: {
-        ok(e, form, view, data) { view.close(data.v); },
+        ok(e, form, data, view) { view.close(data.v); },
         cancel(e, el, view) { view.close(null); },
       },
     },
